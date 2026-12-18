@@ -67,7 +67,7 @@
     "line_search_max_backtracking": 200
   },
   "map_sensitivity": {
-    "rank": 260,
+    "rank": 300,
     "oversampling": 10
   }
 }
