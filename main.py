@@ -361,8 +361,8 @@ model.model.solveFwd = solveFwd_with_tracking
 if NewtonSolver:
 # Set optimization parameters
     solver_params = { 
-        "rel_tolerance": 1e-12,
-        "abs_tolerance": 1e-12,
+        "rel_tolerance": 1e-6,
+        "abs_tolerance": 1e-1,
         "max_iter": 30 ,
         "GN_iter": 0,
         "globalization": "LS",

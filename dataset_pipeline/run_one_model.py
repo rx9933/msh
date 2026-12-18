@@ -89,6 +89,39 @@ def atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
     os.replace(temporary, path)
 
 
+def atomic_savez(path: Path, **arrays: np.ndarray) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    with temporary.open("wb") as stream:
+        np.savez(stream, **arrays)
+    os.replace(temporary, path)
+
+
+def ensure_observation_metadata(directory: Path, manifest: dict[str, Any]) -> None:
+    metadata_path = directory / "observation_metadata.npz"
+    if metadata_path.exists():
+        return
+
+    frequencies_path = directory / "observation_frequencies.npy"
+    variances_path = directory / "observation_noise_variances.npy"
+    if frequencies_path.exists() and variances_path.exists():
+        frequencies = np.load(frequencies_path)
+        noise_variances = np.load(variances_path)
+    else:
+        variances_by_frequency = manifest.get("noise_variances_by_frequency", {})
+        if not variances_by_frequency:
+            raise FileNotFoundError(
+                f"Cannot create {metadata_path}: saved frequency and noise variance arrays are missing."
+            )
+        frequencies = np.asarray(list(variances_by_frequency), dtype=float)
+        noise_variances = np.asarray(list(variances_by_frequency.values()), dtype=float)
+    atomic_savez(
+        metadata_path,
+        frequencies=np.asarray(frequencies, dtype=float),
+        noise_variances=np.asarray(noise_variances, dtype=float),
+    )
+
+
 def make_parameter(model, velocity: np.ndarray, config: dict[str, Any]):
     import dolfin as dl
     import hippylib as hp
@@ -221,6 +254,16 @@ def process_model(config: dict[str, Any], model_id: int, velocity: np.ndarray, p
     observations, true_states, noise_variances = make_observations(
         model, parameter, np.random.default_rng(int(config["seed"]) + model_id), config
     )
+    output_dir = Path(config["output_dir"]) / f"model_{model_id:07d}"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    atomic_savez(
+        output_dir / "observation_metadata.npz",
+        frequencies=np.asarray(list(model.frequency_models), dtype=float),
+        noise_variances=np.asarray(
+            [noise_variances[f] for f in model.frequency_models], dtype=float
+        ),
+    )
+
     print("  Solving MAP...", flush=True)
     map_point, initial_parameter = solve_map(model, model.prior.mean, parameter, config)
 
@@ -270,7 +313,6 @@ def process_model(config: dict[str, Any], model_id: int, velocity: np.ndarray, p
             JacobianAtMAP(model.model).compute_jacobian_adjoint(true_point)
         )
 
-    output_dir = Path(config["output_dir"]) / f"model_{model_id:07d}"
     output_dir.mkdir(parents=True, exist_ok=True)
     for name, enabled in (
         ("true_parameter.npy", outputs["true_parameter"]),
@@ -330,9 +372,12 @@ def main() -> None:
 
     output_dir = Path(config["output_dir"]) / f"model_{args.task_id:07d}"
     manifest_path = output_dir / "manifest.json"
-    if manifest_path.exists() and json.loads(manifest_path.read_text()).get("status") == "complete":
-        print(f"Model {args.task_id} is already complete; skipping.", flush=True)
-        return
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest.get("status") == "complete":
+            ensure_observation_metadata(output_dir, manifest)
+            print(f"Model {args.task_id} is already complete; skipping.", flush=True)
+            return
 
     velocity, provenance = get_model(files, args.task_id)
     print(
