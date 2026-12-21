@@ -16,7 +16,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from archs import build
+from archs import load_net
 from compute_coders import load_basis
 from data import TASKS
 from paths import RESULTS, SUMMARY
@@ -36,9 +36,7 @@ class Surrogate(nn.Module):
 
 def load_surrogate(run, device):
     cfg = json.loads((run / "config.json").read_text())
-    ckpt = torch.load(run / "model.pth", map_location=device)
-    net = build(ckpt["arch"], ckpt["d_in"], ckpt["d_out"], **ckpt["arch_kw"]).to(device)
-    net.load_state_dict(ckpt["state_dict"]); net.eval()
+    net = load_net(run, device)
     t, rank = TASKS[cfg["task"]], dict(param=cfg["rM"], data=cfg["rQ"])
     B = {s: load_basis(t["point"], sp, rank[sp]) for s, sp in t["reduce"].items()} if cfg["reduce"] else {}
     to = lambda a: torch.tensor(a, dtype=torch.float32, device=device)
@@ -115,7 +113,7 @@ if __name__ == "__main__":
     runs, apply_R = find_runs(a.exp, a.n_train), None
     for run in runs:
         sur, cfg = load_surrogate(run, a.device)
-        if cfg["task"] == "fwd" and apply_R is None:             # builds the dolfin model once
+        if cfg["task"] != "inv" and apply_R is None:             # builds the dolfin model once
             from pde import load_pde, precision_action
             apply_R = precision_action(load_pde(), a.device)
         pred = predict(sur, cfg, test, a.device, a.iters, apply_R)

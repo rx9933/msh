@@ -32,6 +32,8 @@ p.add_argument("--seed", type=int, default=0)
 p.add_argument("--workers", type=int, default=4)
 a = p.parse_args()
 
-for exp in (EXPERIMENTS if a.exp == ["all"] else a.exp):
+exps = [e.strip("[],'\"") for e in a.exp if e.strip("[],'\"")]      # tolerate commas / brackets typed between names
+assert exps == ["all"] or set(exps) <= set(EXPERIMENTS), f"unknown experiments {set(exps) - set(EXPERIMENTS)}; choose from {list(EXPERIMENTS)}"
+for exp in (EXPERIMENTS if exps == ["all"] else exps):
     for n in a.n_train:
         train(exp, n, a.n_val, a.rQ, a.rM, a.beta, a.device, a.seed, a.epochs, a.workers)

@@ -13,6 +13,9 @@ from paths import BASES, REDUCED, SUMMARY
 TASKS = {
     "fwd": dict(x="true_parameter", y="clean_data", J="forward_jacobian_at_true", point="true",
                 reduce=dict(x="param", y="data")),
+    # same samples as fwd, reduced in the MAP point's bases = the coordinates of the inv task (so a forward net can be reversed / flipped into an inverse one)
+    "fwd_map": dict(x="true_parameter", y="clean_data", J="forward_jacobian_at_true", point="map",
+                    reduce=dict(x="param", y="data")),
     "inv": dict(x="data", y="map_estimate", J="posa_jacobian", point="map", reduce=dict(x="data", y="param")),
 }
 

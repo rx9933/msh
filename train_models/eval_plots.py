@@ -3,7 +3,7 @@
     python eval_plots.py [--n_train 100 800] [--sample 0]
 
 results/figures/
-  solutions_ntrain<N>_sample<i>.pdf   row 1: forward models + true MAP, row 2: inverse models; colorbar = range of the true MAP
+  solutions_ntrain<N>_sample<i>.pdf   forward models + true MAP, then inverse models; colorbar = range of the true MAP
   errors_ntrain<N>_sample<i>.pdf      |prediction - true MAP|; colorbar = 0 .. max error of DI-ED (else of all models)
   error_vs_ntrain.png, average_errors.txt   mean +/- std relative error over the test samples vs training-set size
 Needs the dolfin env (dl.plot on the parameter mesh).
@@ -24,8 +24,12 @@ STYLE = {
     "rbno_l2": ("RB-NO", "#8B0000", "o"), "rbno_h1": ("RB-DINO", "#A0522D", "s"),
     "ed": ("ED", "#004953", "^"), "died": ("DI-ED", "#006400", "v"),
     "mlp": ("MLP", "#555555", "X"), "posa_l2": ("PONO", "#4B0082", "D"), "posa": ("POSINO", "#800080", "d"),
-    "edinv": ("ED-Inv", "#064E93", "<"), "edinv_h1": ("DI-ED-Inv", "#1E90FF", "*"),
+    "edinv": ("ED-Inv", "#064E93", "<"),
     "poed": ("PO-ED", "#FF4500", ">"), "posied": ("POSI-ED", "#2E8B57", "p"),
+    "conv_fwd_l2": ("Conv-NO", "#C71585", "H"), "conv_fwd_h1": ("Conv-DINO", "#FF1493", "h"),
+    "conv_inv_l2": ("Conv-Inv", "#0B6E4F", "8"), "conv_inv_h1": ("DI-Conv-Inv", "#20B2AA", "*"),
+    "rbno_h1_map": ("RB-DINO (MAP basis)", "#D2691E", "P"), "rev_rbno": ("RB-DINO reversed", "#B8860B", "x"),
+    "posa_flip": ("POSINO (flip-init)", "#C71585", "1"), "posied_flip": ("POSI-ED (flip-init)", "#228B22", "2"),
 }
 FIGURES = RESULTS / "figures"
 
@@ -35,6 +39,8 @@ def load_tests():
     out = {}
     for f in sorted(RESULTS.glob("*/*/ntrain*/test/errors.npy")):
         run = f.parent.parent
+        if run.parent.name not in STYLE:                # stale results of a removed experiment
+            continue
         out.setdefault(run.parent.name, {})[int(run.name.split("_")[0][6:])] = (np.load(f.parent / "predictions.npy"), np.load(f))
     return out
 
@@ -47,10 +53,11 @@ def to_function(Vh, values):
 
 
 def plot_fields(preds, truth, Vh, n_train, kind, out):
-    """preds: {exp: (dM,)}; truth: (dM,). kind: 'solution' or 'error'. Row 1 = forward models + truth, row 2 = inverse models."""
+    """preds: {exp: (dM,)}; truth: (dM,). kind: 'solution' or 'error'. Forward models + truth first, then inverse models (<= 6 per row)."""
     import dolfin as dl
-    rows = [[e for e in EXPERIMENTS if EXPERIMENTS[e]["task"] == t and e in preds] for t in ("fwd", "inv")]
-    rows[0].append("truth")
+    group = lambda inv: [e for e in EXPERIMENTS if (EXPERIMENTS[e]["task"] == "inv") == inv and e in preds]
+    wrap = lambda names: [names[i:i + 6] for i in range(0, len(names), 6)]
+    rows = wrap(group(False) + ["truth"]) + wrap(group(True))
     ncol = max(map(len, rows))
     fields = {e: to_function(Vh, np.abs(v - truth) if kind == "error" else v) for e, v in preds.items()}
     fields["truth"] = to_function(Vh, truth)
@@ -61,8 +68,8 @@ def plot_fields(preds, truth, Vh, n_train, kind, out):
     else:                                       # colorbar from the true MAP
         vmin, vmax, label, name = truth.min(), truth.max(), "Magnitude", "Solutions"
 
-    fig = plt.figure(figsize=(4 * ncol, 8))
-    gs = plt.GridSpec(2, ncol + 1, figure=fig, width_ratios=[1] * ncol + [0.05], hspace=0.25, wspace=0.005)
+    fig = plt.figure(figsize=(4 * ncol, 4 * len(rows)))
+    gs = plt.GridSpec(len(rows), ncol + 1, figure=fig, width_ratios=[1] * ncol + [0.05], hspace=0.25, wspace=0.005)
     fig.suptitle(f'{name} Comparison (N={n_train})', fontsize=20, y=0.98)
     for r, row in enumerate(rows):
         for c, e in enumerate(row):
@@ -107,6 +114,7 @@ if __name__ == "__main__":
     p.add_argument("--sample", type=int, default=0, help="which test sample to draw")
     a = p.parse_args()
     tests = load_tests()
+    assert tests, f"no test results under {RESULTS}; run `python evaluate.py` first (after run.py has trained models)"
     FIGURES.mkdir(parents=True, exist_ok=True)
     plot_error_vs_ntrain(tests, FIGURES / "error_vs_ntrain.png")
     write_table(tests, FIGURES / "average_errors.txt")

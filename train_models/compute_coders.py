@@ -99,8 +99,8 @@ def save_space(out, space, d, V, W):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--rank_param", type=int, default=400)
-    p.add_argument("--rank_data", type=int, default=256)
+    p.add_argument("--rank_param", type=int, default=2000)
+    p.add_argument("--rank_data", type=int, default=512)
     p.add_argument("--oversample", type=int, default=10)
     p.add_argument("--device", default="cuda:0")
     a = p.parse_args()
