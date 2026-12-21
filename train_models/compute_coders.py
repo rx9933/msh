@@ -16,7 +16,9 @@ import argparse
 import json
 
 import numpy as np
-
+import sys
+sys.path.append('../../hippylib/')
+sys.path.append('../../hippyflow/')
 from paths import BASES, SUMMARY
 
 POINTS = ("true", "map")
