@@ -14,11 +14,10 @@ Training later slices the leading rQ / rM columns, so compute the largest ranks 
 """
 import argparse
 import json
-import sys
 
 import numpy as np
 
-from paths import BASES, CONFIG, HERE, SUMMARY
+from paths import BASES, SUMMARY
 
 POINTS = ("true", "map")
 
@@ -107,11 +106,8 @@ def main():
     a = p.parse_args()
 
     import hippylib as hp
-    sys.path.insert(0, str(HERE.parent / "pde_setup"))
-    from helmholtz_model import MultiFrequencyHelmholtzModel, helmholtz_settings
-    settings = helmholtz_settings()
-    settings.update(json.loads(CONFIG.read_text())["model_settings"])
-    prior = MultiFrequencyHelmholtzModel(settings).prior
+    from pde import load_pde
+    prior = load_pde().prior
 
     n = len(np.load(SUMMARY / "parameters.npz")["model_ids"])
     info = dict(n_samples=n, rank_param=a.rank_param, rank_data=a.rank_data, oversample=a.oversample)

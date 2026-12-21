@@ -1,7 +1,7 @@
 """Usage (from msh/train_models):
     python run.py --exp died rbno_h1 --n_train 50 100 200 --device cuda:0
     python run.py --exp all --n_train 800
-Run first (once, after data generation): summarize_data.py -> compute_coders.py -> reduce_data.py   (see README.md)
+Run first (once, after data generation): summarize_data.py -> compute_coders.py -> reduce_data.py   (see README.md); afterwards evaluate.py and eval_plots.py
 Outputs: results/<task>/<exp>/ntrain<N>.../{model.pth, config.json, history.json, metrics.json, plots/*.png}
 """
 import argparse

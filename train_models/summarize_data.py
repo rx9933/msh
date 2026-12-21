@@ -2,7 +2,8 @@
 
     python summarize_data.py
 
-summary/parameters.npz        model_ids, true_parameter, map_estimate, clean_data, data (noisy)      each (N, dim)
+summary/parameters.npz        model_ids, true_parameter, map_estimate, clean_data, data (noisy), prior_mean,
+                              observation_noise_variances (per frequency)                             each (N, dim)
 summary/forward_jacobian_at_true.npy   (N, dQ, dM)  dq/dm at the true parameter
 summary/forward_jacobian_at_map.npy    (N, dQ, dM)  dq/dm at the MAP point
 summary/posa_jacobian.npy              (N, dM, dQ)  post-optimality sensitivity dm_MAP/d(data)
@@ -16,7 +17,7 @@ import numpy as np
 
 from paths import GENERATED, SUMMARY
 
-VECTORS = ["true_parameter", "map_estimate", "clean_data", "data"]
+VECTORS = ["true_parameter", "map_estimate", "clean_data", "data", "prior_mean", "observation_noise_variances"]
 JACOBIANS = {"forward_jacobian_at_true": "forward_jacobian_at_true.npy",
              "forward_jacobian_at_map": "forward_jacobian_at_map.npy",
              "posa_jacobian": "map_data_jacobian_rank_*.npy"}
