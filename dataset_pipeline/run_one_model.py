@@ -20,6 +20,10 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 MSH = HERE.parent
 sys.path.insert(0, str(MSH / "pde_setup"))
+# hippylib is not pip-installed in the env; use the checkout next to msh/ unless already importable.
+for _extra in (MSH.parent / "hippylib", MSH.parent / "hippyflow"):
+    if _extra.is_dir() and str(_extra) not in sys.path:
+        sys.path.append(str(_extra))
 
 
 def load_config(path: Path) -> dict[str, Any]:
@@ -357,6 +361,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=HERE / "config/default.json")
     parser.add_argument("--count", action="store_true", help="Print number of model entries")
+    parser.add_argument("--next-id", action="store_true",
+                        help="Print 1 + the highest model id with a complete manifest (0 if none)")
+    parser.add_argument("--list-pending", action="store_true",
+                        help="Print ids START, START+STEP, ... that are not complete, one per line")
+    parser.add_argument("--start", type=int, default=0)
+    parser.add_argument("--step", type=int, default=1)
     parser.add_argument("--task-id", type=int)
     args = parser.parse_args()
     config = load_config(args.config)
@@ -366,6 +376,26 @@ def main() -> None:
 
     if args.count:
         print(count)
+        return
+    if args.list_pending:
+        for model_id in range(args.start, count, args.step):
+            manifest = Path(config["output_dir"]) / f"model_{model_id:07d}" / "manifest.json"
+            try:
+                if json.loads(manifest.read_text(encoding="utf-8")).get("status") == "complete":
+                    continue
+            except (ValueError, OSError):
+                pass
+            print(model_id)
+        return
+    if args.next_id:
+        last = -1
+        for manifest in Path(config["output_dir"]).glob("model_*/manifest.json"):
+            try:
+                if json.loads(manifest.read_text(encoding="utf-8")).get("status") == "complete":
+                    last = max(last, int(manifest.parent.name.split("_")[1]))
+            except (ValueError, OSError):
+                pass
+        print(last + 1)
         return
     if args.task_id is None or not 0 <= args.task_id < count:
         raise ValueError(f"--task-id must be in 0..{count - 1}")
